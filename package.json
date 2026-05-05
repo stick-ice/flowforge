@@ -1,0 +1,56 @@
+{
+  "name": "flowforge",
+  "version": "1.0.0",
+  "description": "OpenFOAM CFD Analysis GUI - FlowForge",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --remote-debugging-port=9222",
+    "install-deps": "npm install",
+    "build:win": "electron-builder --win --x64",
+    "build:linux": "electron-builder --linux --x64"
+  },
+  "build": {
+    "appId": "com.flowforge.app",
+    "productName": "FlowForge",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerHeaderIcon": null
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Science"
+    }
+  },
+  "dependencies": {
+    "chart.js": "^4.4.1",
+    "chokidar": "^3.5.3",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "electron": "^28.1.0",
+    "electron-builder": "^24.13.3"
+  }
+}

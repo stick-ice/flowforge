@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowForge</title>
+  <link rel="stylesheet" href="styles/main.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../node_modules/three/build/three.module.js",
+      "three/addons/": "../node_modules/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Header ──────────────────────────────────────────────────────── -->
+  <header class="app-header">
+    <div class="logo"><span class="logo-mark">⚡</span><span>FlowForge</span></div>
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="model">モデル</button>
+      <button class="tab-btn" data-tab="patches">パッチ</button>
+      <button class="tab-btn" data-tab="physics">物理</button>
+      <button class="tab-btn" data-tab="mesh">メッシュ</button>
+      <button class="tab-btn" data-tab="bc">境界条件</button>
+      <button class="tab-btn" data-tab="control">制御</button>
+      <button class="tab-btn" data-tab="chemistry">化学反応</button>
+      <button class="tab-btn" data-tab="run">実行</button>
+      <button class="tab-btn" data-tab="results">結果</button>
+    </nav>
+    <div class="header-actions">
+      <span id="case-dir-label" class="case-label">ケースなし</span>
+      <button id="btn-new-case"      class="btn btn-primary">新規ケース</button>
+      <button id="btn-open-case"     class="btn btn-secondary">開く</button>
+      <button id="btn-generate-case" class="btn btn-success">ケース生成</button>
+    </div>
+  </header>
+
+  <!-- ── Main content ────────────────────────────────────────────────── -->
+  <main class="content">
+
+    <!-- ═══ MODEL ══════════════════════════════════════════════════════ -->
+    <section id="tab-model" class="tab-panel active">
+      <div class="split-layout">
+        <aside class="sidebar">
+          <div class="sidebar-block">
+            <h4>STLファイル</h4>
+            <button id="btn-import-stl" class="btn btn-primary w100">STLをインポート</button>
+            <div id="stl-info" class="hidden mt8">
+              <div class="info-row"><span class="label">ファイル</span><span id="stl-name" class="val truncate"></span></div>
+              <div class="info-row"><span class="label">三角形</span><span id="stl-tris" class="val"></span></div>
+              <div class="info-row"><span class="label">グループ</span><span id="stl-groups" class="val"></span></div>
+            </div>
+          </div>
+          <div class="sidebar-block">
+            <h4>表示</h4>
+            <label class="toggle-row"><span>ワイヤーフレーム</span>
+              <input type="checkbox" id="toggle-wireframe" class="toggle-cb"><span class="toggle-sw"></span></label>
+            <label class="toggle-row"><span>グリッド</span>
+              <input type="checkbox" id="toggle-grid" checked class="toggle-cb"><span class="toggle-sw"></span></label>
+            <label class="toggle-row"><span>軸</span>
+              <input type="checkbox" id="toggle-axes" checked class="toggle-cb"><span class="toggle-sw"></span></label>
+          </div>
+          <div class="sidebar-block">
+            <h4>視点</h4>
+            <div class="view-btns">
+              <button class="view-btn" data-view="front">前</button>
+              <button class="view-btn" data-view="back">後</button>
+              <button class="view-btn" data-view="top">上</button>
+              <button class="view-btn" data-view="bottom">下</button>
+              <button class="view-btn" data-view="left">左</button>
+              <button class="view-btn" data-view="right">右</button>
+              <button class="view-btn" data-view="iso">等角</button>
+            </div>
+          </div>
+          <div class="sidebar-block">
+            <h4>バウンダリーボックス</h4>
+            <div id="bbox-info" class="mono-small text-muted">STLをロードすると表示</div>
+          </div>
+          <div class="sidebar-block">
+            <h4>クリックした座標</h4>
+            <div id="clicked-coord-display" class="mono-small text-muted">モデルをクリックして座標を取得</div>
+            <button id="btn-copy-coord" class="btn btn-secondary btn-sm mt4 w100 hidden">クリップボードにコピー</button>
+          </div>
+        </aside>
+        <div class="viewport-wrap">
+          <div id="viewport" class="viewport">
+            <div id="viewport-hint" class="viewport-hint">
+              <p>STLファイルをインポートして3Dモデルを表示</p>
+              <p class="hint-sub">左ドラッグ: 回転 ／ 右ドラッグ: 移動 ／ ホイール: ズーム</p>
+            </div>
+            <div id="coord-overlay" class="coord-overlay hidden">X: ---&nbsp;&nbsp;Y: ---&nbsp;&nbsp;Z: ---</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ PATCHES ═════════════════════════════════════════════════════ -->
+    <section id="tab-patches" class="tab-panel">
+      <div class="split-layout">
+        <aside class="sidebar patch-sidebar">
+
+          <!-- 選択モード -->
+          <div class="sidebar-block">
+            <h4>選択モード</h4>
+            <div class="sel-mode-row">
+              <button id="sel-mode-face"  class="sel-mode-btn active" title="三角形1枚を選択">面単位</button>
+              <button id="sel-mode-smart" class="sel-mode-btn"        title="法線が近い連続面を自動選択">スマート</button>
+              <button id="sel-mode-group" class="sel-mode-btn"        title="グループ(solid)全体を選択">グループ</button>
+            </div>
+            <div class="sel-threshold-row hidden" id="threshold-row">
+              <div class="sel-threshold-label">
+                <span>角度閾値</span>
+                <span id="threshold-val" class="sel-count">30</span>°
+              </div>
+              <input type="range" id="smart-threshold" min="1" max="180" value="30" class="threshold-slider">
+              <div class="sel-threshold-hints">
+                <span>平面 ≈ 5°</span><span>曲面 ≈ 30°</span><span>全体 ≈ 180°</span>
+              </div>
+            </div>
+            <div class="sel-status-row mt4">
+              <span id="selection-count" class="sel-count">0 面選択中</span>
+              <button id="btn-clear-selection" class="btn btn-xs btn-secondary">クリア</button>
+            </div>
+            <div id="sel-hint" class="sel-hint">STLをインポートしてクリック</div>
+          </div>
+
+          <!-- 選択面をパッチとして登録 -->
+          <div class="sidebar-block">
+            <h4>選択面をパッチに登録</h4>
+            <div class="form-group">
+              <label>パッチ名</label>
+              <input type="text" id="new-patch-name" class="form-input" placeholder="例: inlet">
+            </div>
+            <div class="form-group">
+              <label>パッチタイプ</label>
+              <select id="new-patch-type" class="form-input">
+                <option value="patch">patch</option>
+                <option value="wall">wall</option>
+                <option value="symmetry">symmetry</option>
+                <option value="symmetryPlane">symmetryPlane</option>
+                <option value="cyclic">cyclic</option>
+                <option value="empty">empty</option>
+                <option value="wedge">wedge</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>色</label>
+              <input type="color" id="new-patch-color" value="#ff8a65" class="color-input">
+            </div>
+            <button id="btn-register-patch" class="btn btn-success w100">パッチとして登録</button>
+          </div>
+
+          <!-- パッチ一覧 -->
+          <div class="sidebar-block">
+            <h4>パッチ一覧</h4>
+            <div id="patch-list" class="patch-list">
+              <div class="empty-state">STLをインポートしてください</div>
+            </div>
+          </div>
+
+          <!-- ジオメトリ復元 -->
+          <div class="sidebar-block">
+            <h4>ジオメトリ復元</h4>
+            <button id="btn-restore-stl" class="btn btn-secondary w100">STLから面を復元</button>
+            <p class="hint-sub mt4">パッチ削除で消えた面を元のSTLから復元します</p>
+          </div>
+
+          <!-- 選択パッチ編集 -->
+          <div class="sidebar-block">
+            <h4>パッチ編集</h4>
+            <div id="patch-editor-form" class="hidden">
+              <div class="form-group">
+                <label>OpenFOAMパッチ名</label>
+                <input type="text" id="patch-name-input" class="form-input" placeholder="例: inlet">
+              </div>
+              <div class="form-group">
+                <label>パッチタイプ</label>
+                <select id="patch-type-select" class="form-input">
+                  <option value="patch">patch</option>
+                  <option value="wall">wall</option>
+                  <option value="symmetry">symmetry</option>
+                  <option value="symmetryPlane">symmetryPlane</option>
+                  <option value="cyclic">cyclic</option>
+                  <option value="empty">empty</option>
+                  <option value="wedge">wedge</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>色</label>
+                <input type="color" id="patch-color-input" value="#4fc3f7" class="color-input">
+              </div>
+              <button id="btn-apply-patch"  class="btn btn-primary w100">適用</button>
+              <button id="btn-delete-patch" class="btn btn-danger  w100 mt4">削除</button>
+            </div>
+          </div>
+
+        </aside>
+        <div class="viewport-wrap">
+          <div id="patch-viewport" class="viewport">
+            <div id="patch-viewport-hint" class="viewport-hint">
+              <p>STLをインポートするとここに3Dモデルが表示されます</p>
+              <p class="hint-sub">面をクリックして選択 ／ Shiftで追加選択</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ PHYSICS ══════════════════════════════════════════════════════ -->
+    <section id="tab-physics" class="tab-panel">
+      <div class="settings-page">
+        <div class="card">
+          <h3>ソルバー選択</h3>
+          <div class="form-group">
+            <label>解析タイプ</label>
+            <select id="solver-type" class="form-input">
+              <option value="simpleFoam">定常非圧縮性 (simpleFoam)</option>
+              <option value="icoFoam">非定常非圧縮性 (icoFoam)</option>
+              <option value="pisoFoam">非定常 PISO (pisoFoam)</option>
+              <option value="pimpleFoam">非定常 PIMPLE (pimpleFoam)</option>
+              <option value="rhoSimpleFoam">定常圧縮性 (rhoSimpleFoam)</option>
+              <option value="rhoPimpleFoam">非定常圧縮性 (rhoPimpleFoam)</option>
+              <option value="buoyantSimpleFoam">自然対流定常 (buoyantSimpleFoam)</option>
+              <option value="buoyantPimpleFoam">自然対流非定常 (buoyantPimpleFoam)</option>
+              <option value="reactingFoam">化学反応 (reactingFoam)</option>
+              <option value="fireFoam">火災 (fireFoam)</option>
+              <option value="interFoam">二相流 VOF (interFoam)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>乱流シミュレーション形式</label>
+            <div class="radio-row">
+              <label><input type="radio" name="sim-type" value="RAS" checked> RANS</label>
+              <label><input type="radio" name="sim-type" value="LES"> LES</label>
+              <label><input type="radio" name="sim-type" value="laminar"> 層流</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>乱流モデル</label>
+            <select id="turbulence-model" class="form-input">
+              <option value="laminar">laminar</option>
+              <option value="kEpsilon">k-ε (kEpsilon)</option>
+              <option value="kOmegaSST" selected>k-ω SST (kOmegaSST)</option>
+              <option value="SpalartAllmaras">Spalart-Allmaras</option>
+              <option value="realizableKE">Realizable k-ε</option>
+              <option value="LRR">Reynolds Stress (LRR)</option>
+              <option value="Smagorinsky">Smagorinsky (LES)</option>
+              <option value="WALE">WALE (LES)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card">
+          <h3>流体物性</h3>
+          <div class="form-group">
+            <label>動粘性係数 ν [m²/s]</label>
+            <input type="number" id="nu" value="1e-6" step="any" class="form-input">
+          </div>
+          <div class="form-group">
+            <label>密度 ρ [kg/m³]</label>
+            <input type="number" id="rho" value="1000" step="any" class="form-input">
+          </div>
+          <div class="form-group">
+            <label>熱伝導率 λ [W/(m·K)]</label>
+            <input type="number" id="lambda" value="0.6" step="any" class="form-input">
+          </div>
+          <div class="form-group">
+            <label>比熱容量 Cp [J/(kg·K)]</label>
+            <input type="number" id="Cp" value="4182" step="any" class="form-input">
+          </div>
+        </div>
+        <div class="card">
+          <h3>参照値・重力</h3>
+          <div class="form-group">
+            <label>重力加速度 g [m/s²]</label>
+            <div class="input-row3">
+              <input type="number" id="gx" value="0" placeholder="gx" class="form-input">
+              <input type="number" id="gy" value="-9.81" placeholder="gy" class="form-input">
+              <input type="number" id="gz" value="0" placeholder="gz" class="form-input">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>参照圧力 [Pa]</label>
+            <input type="number" id="p-ref" value="101325" class="form-input">
+          </div>
+          <div class="form-group">
+            <label>参照温度 [K]</label>
+            <input type="number" id="T-ref" value="293.15" class="form-input">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ MESH ══════════════════════════════════════════════════════════ -->
+    <section id="tab-mesh" class="tab-panel">
+      <div class="settings-page">
+        <div class="card">
+          <h3>メッシュ生成方法</h3>
+          <select id="mesh-type" class="form-input">
+            <option value="blockMesh">blockMesh (構造格子)</option>
+            <option value="snappyHexMesh">snappyHexMesh (STLフィット)</option>
+          </select>
+        </div>
+        <div class="card" id="card-blockmesh">
+          <h3>blockMesh 設定</h3>
+          <div class="form-group"><label>最小座標 (xMin yMin zMin)</label>
+            <div class="input-row3">
+              <input type="number" id="bm-xmin" value="-1" class="form-input" placeholder="xMin">
+              <input type="number" id="bm-ymin" value="-1" class="form-input" placeholder="yMin">
+              <input type="number" id="bm-zmin" value="-1" class="form-input" placeholder="zMin">
+            </div></div>
+          <div class="form-group"><label>最大座標 (xMax yMax zMax)</label>
+            <div class="input-row3">
+              <input type="number" id="bm-xmax" value="1" class="form-input" placeholder="xMax">
+              <input type="number" id="bm-ymax" value="1" class="form-input" placeholder="yMax">
+              <input type="number" id="bm-zmax" value="1" class="form-input" placeholder="zMax">
+            </div></div>
+          <div class="form-group"><label>セル数 (Nx Ny Nz)</label>
+            <div class="input-row3">
+              <input type="number" id="bm-nx" value="20" class="form-input">
+              <input type="number" id="bm-ny" value="20" class="form-input">
+              <input type="number" id="bm-nz" value="20" class="form-input">
+            </div></div>
+          <div class="form-group"><label>グレーディング比</label>
+            <div class="input-row3">
+              <input type="number" id="bm-gx" value="1" class="form-input">
+              <input type="number" id="bm-gy" value="1" class="form-input">
+              <input type="number" id="bm-gz" value="1" class="form-input">
+            </div></div>
+        </div>
+        <div class="card hidden" id="card-snappy">
+          <h3>snappyHexMesh 設定</h3>
+
+          <div class="form-group">
+            <label>表面精細化レベル (min / max)</label>
+            <div class="input-row3">
+              <input type="number" id="snappy-surf-min" value="2" min="0" max="10" class="form-input" placeholder="min">
+              <input type="number" id="snappy-surf-max" value="3" min="0" max="10" class="form-input" placeholder="max">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>境界層数 (0 = 生成なし)</label>
+            <input type="number" id="snappy-layers" value="3" min="0" class="form-input">
+          </div>
+
+          <div class="form-group">
+            <label>展開比 (expansionRatio)</label>
+            <input type="number" id="snappy-expansion" value="1.0" min="1" step="0.05" class="form-input">
+          </div>
+
+          <div class="form-group">
+            <label>locationInMesh — メッシュ内部点 (STL外側の座標)</label>
+            <div class="input-row3">
+              <input type="number" id="snappy-loc-x" class="form-input" placeholder="X (空欄=自動)">
+              <input type="number" id="snappy-loc-y" class="form-input" placeholder="Y (空欄=自動)">
+              <input type="number" id="snappy-loc-z" class="form-input" placeholder="Z (空欄=自動)">
+            </div>
+            <button id="btn-snappy-auto-loc" class="btn btn-secondary btn-sm mt4" style="width:100%">
+              バウンディングボックスから自動計算
+            </button>
+            <button id="btn-snappy-pick-loc" class="btn btn-secondary btn-sm mt4" style="width:100%">
+              3Dビューワーから取得
+            </button>
+            <div id="snappy-loc-info" class="mono-small text-muted mt4"></div>
+          </div>
+
+          <div class="form-group">
+            <label>mergeTolerance</label>
+            <input type="number" id="snappy-merge-tolerance" value="1e-6" step="any" class="form-input">
+          </div>
+        </div>
+        <div class="card">
+          <h3>並列分割 (decomposeParDict)</h3>
+          <div class="form-group"><label>分割数</label>
+            <input type="number" id="decomp-n" value="4" class="form-input"></div>
+          <div class="form-group"><label>分割方法</label>
+            <select id="decomp-method" class="form-input">
+              <option value="scotch">scotch</option>
+              <option value="simple">simple</option>
+              <option value="hierarchical">hierarchical</option>
+              <option value="metis">metis</option>
+            </select></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ BOUNDARY CONDITIONS ══════════════════════════════════════════ -->
+    <section id="tab-bc" class="tab-panel">
+      <div class="bc-layout">
+        <aside class="bc-sidebar">
+          <h4>パッチ</h4>
+          <div id="bc-patch-list" class="patch-list">
+            <div class="empty-state">パッチを設定してください</div>
+          </div>
+          <h4 style="margin-top:16px;">変数</h4>
+          <div id="bc-field-list" class="field-list"></div>
+        </aside>
+        <div class="bc-main">
+          <div id="bc-editor-area" class="bc-editor-area">
+            <div class="empty-state-large">左のパッチと変数を選択して境界条件を設定</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ CONTROL ══════════════════════════════════════════════════════ -->
+    <section id="tab-control" class="tab-panel">
+      <div class="settings-page">
+        <div class="card">
+          <h3>controlDict</h3>
+          <div class="form-group"><label>開始時間</label>
+            <input type="number" id="ctrl-start" value="0" class="form-input"></div>
+          <div class="form-group"><label>終了時間</label>
+            <input type="number" id="ctrl-end" value="1000" class="form-input"></div>
+          <div class="form-group"><label>Δt</label>
+            <input type="number" id="ctrl-dt" value="1" step="any" class="form-input"></div>
+          <div class="form-group"><label>書き込み間隔</label>
+            <input type="number" id="ctrl-write-interval" value="100" class="form-input"></div>
+          <div class="form-group"><label>最大クーラン数</label>
+            <input type="number" id="ctrl-max-co" value="0.5" step="any" class="form-input"></div>
+          <div class="form-group"><label>adjustTimeStep</label>
+            <select id="ctrl-adjust-ts" class="form-input">
+              <option value="no">no</option><option value="yes">yes</option>
+            </select></div>
+          <div class="form-group"><label>書き込み形式</label>
+            <select id="ctrl-write-format" class="form-input">
+              <option value="ascii">ascii</option>
+              <option value="binary">binary</option>
+            </select></div>
+        </div>
+        <div class="card">
+          <h3>fvSchemes</h3>
+          <div class="form-group"><label>ddtSchemes (default)</label>
+            <select id="fv-ddt" class="form-input">
+              <option value="steadyState">steadyState</option>
+              <option value="Euler">Euler</option>
+              <option value="backward">backward</option>
+              <option value="CrankNicolson 0.5">CrankNicolson 0.5</option>
+            </select></div>
+          <div class="form-group"><label>gradSchemes (default)</label>
+            <select id="fv-grad" class="form-input">
+              <option value="Gauss linear">Gauss linear</option>
+              <option value="cellLimited Gauss linear 1">cellLimited Gauss linear 1</option>
+              <option value="leastSquares">leastSquares</option>
+            </select></div>
+          <div class="form-group"><label>div(phi,U) スキーム</label>
+            <select id="fv-div-u" class="form-input">
+              <option value="Gauss linearUpwind grad(U)">linearUpwind</option>
+              <option value="Gauss linear">linear (中心差分)</option>
+              <option value="Gauss upwind">upwind (1次)</option>
+              <option value="Gauss limitedLinear 1">limitedLinear</option>
+              <option value="Gauss QUICK">QUICK</option>
+            </select></div>
+          <div class="form-group"><label>laplacianSchemes (default)</label>
+            <select id="fv-lap" class="form-input">
+              <option value="Gauss linear corrected">Gauss linear corrected</option>
+              <option value="Gauss linear uncorrected">Gauss linear uncorrected</option>
+              <option value="Gauss linear limited 0.33">Gauss linear limited 0.33</option>
+            </select></div>
+        </div>
+        <div class="card">
+          <h3>fvSolution</h3>
+          <div class="form-group"><label>圧力ソルバー</label>
+            <select id="fv-p-solver" class="form-input">
+              <option value="GAMG">GAMG</option>
+              <option value="PCG">PCG</option>
+              <option value="smoothSolver">smoothSolver</option>
+            </select></div>
+          <div class="form-group"><label>速度ソルバー</label>
+            <select id="fv-u-solver" class="form-input">
+              <option value="smoothSolver">smoothSolver</option>
+              <option value="PBiCGStab">PBiCGStab</option>
+              <option value="GAMG">GAMG</option>
+            </select></div>
+          <div class="form-group"><label>残差収束基準</label>
+            <input type="number" id="fv-residual" value="1e-4" step="any" class="form-input"></div>
+          <div class="form-group"><label>nNonOrthogonalCorrectors</label>
+            <input type="number" id="fv-n-ortho" value="0" class="form-input"></div>
+          <div class="form-group"><label>nCorrectors (PISO)</label>
+            <input type="number" id="fv-n-corr" value="2" class="form-input"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ CHEMISTRY ════════════════════════════════════════════════════ -->
+    <section id="tab-chemistry" class="tab-panel">
+      <div class="chem-layout">
+        <aside class="sidebar">
+          <div class="sidebar-block">
+            <h4>ケミストリーモデル</h4>
+            <div class="form-group"><label>燃焼モデル</label>
+              <select id="chem-combustion" class="form-input">
+                <option value="laminar">laminar</option>
+                <option value="EDC">EDC</option>
+                <option value="PaSR">PaSR</option>
+                <option value="infinitelyFastChemistry">infinitelyFastChemistry</option>
+                <option value="diffusion">diffusion</option>
+              </select></div>
+            <div class="form-group"><label>化学反応ODEソルバー</label>
+              <select id="chem-ode" class="form-input">
+                <option value="seulex">seulex</option>
+                <option value="ode45">ode45</option>
+                <option value="Rosenbrock34">Rosenbrock34</option>
+                <option value="TDAC">TDAC (適応削減)</option>
+              </select></div>
+            <div class="form-group"><label>熱力学タイプ</label>
+              <select id="chem-thermo" class="form-input">
+                <option value="janaf">JANAF</option>
+                <option value="hConst">hConst</option>
+              </select></div>
+          </div>
+          <div class="sidebar-block">
+            <h4>化学種</h4>
+            <div id="species-list" class="species-tags"></div>
+            <div class="input-row mt8">
+              <input type="text" id="new-species-input" placeholder="化学種 (CH4, O2...)" class="form-input">
+              <button id="btn-add-species" class="btn btn-primary">追加</button>
+            </div>
+          </div>
+        </aside>
+        <div class="chem-main">
+          <div class="inner-tabs">
+            <button class="itab-btn active" data-itab="reactions">反応式</button>
+            <button class="itab-btn" data-itab="thermo">熱力学</button>
+            <button class="itab-btn" data-itab="transport">輸送</button>
+            <button class="itab-btn" data-itab="solver-mod">ソルバー改造</button>
+          </div>
+
+          <div id="itab-reactions" class="itab-panel active">
+            <div class="toolbar">
+              <button id="btn-add-reaction" class="btn btn-primary">+ 反応追加</button>
+              <button id="btn-import-mech"  class="btn btn-secondary">インポート (.inp)</button>
+              <button id="btn-export-mech"  class="btn btn-secondary">エクスポート</button>
+              <button id="btn-preset-ch4"   class="btn btn-secondary">CH4/Air プリセット</button>
+            </div>
+            <div id="reaction-list" class="reaction-list">
+              <div class="empty-state">反応式を追加してください</div>
+            </div>
+          </div>
+
+          <!-- 熱力学タブ -->
+          <div id="itab-thermo" class="itab-panel">
+            <div class="sp-layout">
+              <div class="sp-nav">
+                <div class="sp-nav-header">化学種</div>
+                <div id="thermo-sp-list" class="sp-nav-list"></div>
+                <div class="sp-nav-footer">
+                  <button id="btn-save-thermo" class="btn btn-success w100">
+                    thermophysicalProperties 保存
+                  </button>
+                  <button id="btn-thermo-preset-all" class="btn btn-secondary w100 mt4">
+                    全種プリセット適用
+                  </button>
+                </div>
+              </div>
+              <div id="thermo-form-area" class="sp-form-area">
+                <div class="sp-empty">
+                  <div class="hint-icon" style="font-size:36px;opacity:.3;">🌡️</div>
+                  <p>左の化学種を選択してください</p>
+                  <p class="hint-sub">化学種はサイドパネルで追加できます</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 輸送タブ -->
+          <div id="itab-transport" class="itab-panel">
+            <div class="sp-layout">
+              <div class="sp-nav">
+                <div class="sp-nav-header">化学種</div>
+                <div id="transport-sp-list" class="sp-nav-list"></div>
+                <div class="sp-nav-footer">
+                  <button id="btn-save-transport" class="btn btn-success w100">
+                    transportProperties 保存
+                  </button>
+                  <button id="btn-transport-preset-all" class="btn btn-secondary w100 mt4">
+                    全種プリセット適用
+                  </button>
+                </div>
+              </div>
+              <div id="transport-form-area" class="sp-form-area">
+                <div class="sp-empty">
+                  <div class="hint-icon" style="font-size:36px;opacity:.3;">💨</div>
+                  <p>左の化学種を選択してください</p>
+                  <p class="hint-sub">Sutherland 粘性モデル: μ = As√T / (1 + Ts/T)</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="itab-solver-mod" class="itab-panel">
+
+            <!-- ① コード生成ツールバー -->
+            <div class="toolbar">
+              <div class="form-group inline"><label>改造ソルバー</label>
+                <select id="mod-solver-select" class="form-input">
+                  <option value="reactingFoam">reactingFoam</option>
+                  <option value="fireFoam">fireFoam</option>
+                  <option value="XiFoam">XiFoam</option>
+                  <option value="engineFoam">engineFoam</option>
+                  <option value="custom">カスタム</option>
+                </select></div>
+              <div class="form-group inline"><label>改造タイプ</label>
+                <select id="mod-type-select" class="form-input">
+                  <option value="sourceTerm">ソース項追加</option>
+                  <option value="customBC">カスタム境界条件</option>
+                  <option value="customModel">カスタムモデル</option>
+                  <option value="postHook">後処理フック</option>
+                </select></div>
+              <button id="btn-gen-template" class="btn btn-success">テンプレート生成</button>
+              <button id="btn-copy-code"    class="btn btn-secondary">コピー</button>
+            </div>
+
+            <!-- ② コードエディタ -->
+            <div class="editor-header">
+              <span id="mod-code-filename">template.C</span>
+              <span id="mod-dest-path" class="mod-dest-path"></span>
+            </div>
+            <textarea id="solver-mod-editor" class="code-editor mod-editor-shrink"
+                      spellcheck="false"></textarea>
+
+            <!-- ③ 配置・コンパイル操作パネル -->
+            <div class="mod-action-bar">
+              <div class="mod-path-group">
+                <label class="mod-path-label">配置先ディレクトリ</label>
+                <div class="input-row">
+                  <input type="text" id="mod-deploy-dir" class="form-input mod-path-input"
+                         placeholder="$FOAM_SOLVERS/<solver> を自動解決">
+                  <button id="btn-resolve-path" class="btn btn-secondary">解決</button>
+                  <button id="btn-browse-deploy" class="btn btn-secondary">参照</button>
+                </div>
+              </div>
+              <div class="mod-buttons">
+                <button id="btn-deploy-code" class="btn btn-primary" disabled>
+                  📁 ソルバーに配置
+                </button>
+                <button id="btn-wmake" class="btn btn-success" disabled>
+                  🔨 wmake コンパイル
+                </button>
+                <button id="btn-wmake-clean" class="btn btn-warning btn-sm">
+                  wclean
+                </button>
+                <button id="btn-clear-build-log" class="btn btn-secondary btn-sm">
+                  ログクリア
+                </button>
+              </div>
+            </div>
+
+            <!-- ④ ビルドログ -->
+            <div class="mod-build-panel">
+              <div class="mod-build-header">
+                <span>ビルドログ</span>
+                <div id="mod-build-status" class="mod-build-status idle">待機中</div>
+              </div>
+              <div id="mod-build-log" class="mod-build-log"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ RUN ══════════════════════════════════════════════════════════ -->
+    <section id="tab-run" class="tab-panel">
+      <div class="run-layout">
+        <div class="run-controls">
+          <div class="card">
+            <h3>実行設定</h3>
+            <div class="form-group">
+              <label>ケースディレクトリ</label>
+              <div class="input-row">
+                <input type="text" id="run-case-dir" class="form-input" readonly placeholder="ケースを選択...">
+                <button id="btn-select-run-dir" class="btn btn-secondary">選択</button>
+              </div>
+            </div>
+            <div class="form-group"><label>ソルバー</label>
+              <input type="text" id="run-solver-name" value="simpleFoam" class="form-input"></div>
+            <div class="form-group">
+              <button id="btn-load-case-settings" class="btn btn-secondary w100">
+                設定を読み込む
+              </button>
+            </div>
+            <div class="form-group"><label>並列数 (MPI)</label>
+              <input type="number" id="run-np" value="1" min="1" class="form-input"></div>
+            <div class="form-group"><label>前処理</label>
+              <div class="checkbox-list">
+                <label><input type="checkbox" id="pre-blockmesh" checked> blockMesh</label>
+                <label><input type="checkbox" id="pre-snappy"> snappyHexMesh</label>
+                <label><input type="checkbox" id="pre-decompose"> decomposePar</label>
+                <label><input type="checkbox" id="pre-checkmesh"> checkMesh</label>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>実行制御</h3>
+            <div class="run-status-row">
+              <div id="run-status-dot" class="status-dot idle"></div>
+              <span id="run-status-text">待機中</span>
+            </div>
+            <div class="run-btn-group">
+              <button id="btn-run"   class="btn btn-success run-btn">▶ 実行</button>
+              <button id="btn-stop"  class="btn btn-danger run-btn" disabled>■ 停止</button>
+              <button id="btn-clean" class="btn btn-warning run-btn">✕ クリーン</button>
+            </div>
+            <div class="run-metrics">
+              <div class="metric-row"><span>経過時間</span><span id="run-elapsed">-</span></div>
+              <div class="metric-row"><span>現在時刻</span><span id="run-sim-time">-</span></div>
+              <div class="metric-row"><span>反復回数</span><span id="run-iter">-</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>メッシュ診断</h3>
+            <button id="btn-checkmesh" class="btn btn-secondary" style="width:100%">checkMesh 実行</button>
+            <div id="checkmesh-result" class="checkmesh-result hidden"></div>
+          </div>
+        </div>
+        <div class="run-main">
+          <div class="run-split">
+            <div class="residual-panel">
+              <div class="panel-header">
+                <span>残差モニター</span>
+                <div class="panel-actions">
+                  <label><input type="checkbox" id="res-log-scale" checked> 対数</label>
+                  <button id="btn-clear-res" class="btn btn-sm btn-secondary">クリア</button>
+                </div>
+              </div>
+              <div class="chart-wrap"><canvas id="residual-chart"></canvas></div>
+            </div>
+            <div class="console-panel">
+              <div class="panel-header">
+                <span>コンソール</span>
+                <div class="panel-actions">
+                  <label><input type="checkbox" id="console-auto-clear" checked> 開始時クリア</label>
+                  <label><input type="checkbox" id="console-scroll" checked> 自動スクロール</label>
+                  <button id="btn-clear-console" class="btn btn-sm btn-secondary">クリア</button>
+                </div>
+              </div>
+              <div id="console-output" class="console-output"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ RESULTS ══════════════════════════════════════════════════════ -->
+    <section id="tab-results" class="tab-panel">
+      <div class="split-layout">
+        <aside class="sidebar">
+          <div class="sidebar-block">
+            <h4>ParaView</h4>
+            <div class="form-group"><label>実行パス</label>
+              <div class="input-row">
+                <input type="text" id="paraview-path" class="form-input" placeholder="/usr/bin/paraview">
+                <button id="btn-find-pv" class="btn btn-secondary">検索</button>
+              </div>
+            </div>
+            <button id="btn-launch-pv"      class="btn btn-success w100 mt8">ParaView 起動</button>
+            <button id="btn-launch-pv-foam" class="btn btn-primary w100 mt4">.foam で起動</button>
+          </div>
+          <div class="sidebar-block">
+            <h4>後処理コマンド</h4>
+            <button id="btn-reconstruct"   class="btn btn-secondary w100">reconstructPar</button>
+            <button id="btn-foam-to-vtk"   class="btn btn-secondary w100 mt4">foamToVTK</button>
+            <button id="btn-create-foam"   class="btn btn-secondary w100 mt4">.foam ファイル作成</button>
+            <button id="btn-post-process"  class="btn btn-secondary w100 mt4">postProcess</button>
+          </div>
+          <div class="sidebar-block">
+            <h4>タイムステップ</h4>
+            <div id="time-step-list" class="time-step-list">
+              <div class="empty-state">ケースを選択</div>
+            </div>
+            <button id="btn-refresh-times" class="btn btn-secondary w100 mt4">更新</button>
+          </div>
+        </aside>
+        <div class="results-main">
+          <div id="results-info" class="results-info">
+            <div class="empty-state-large">
+              <div class="hint-icon">📊</div>
+              <p>ParaViewを起動して結果を可視化</p>
+              <p class="hint-sub">または後処理コマンドを実行してください</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Status Bar ────────────────────────────────────────────────── -->
+  <footer class="status-bar">
+    <span id="status-msg">準備完了</span>
+    <span id="status-case-name"></span>
+  </footer>
+</div>
+
+<script src="../node_modules/chart.js/dist/chart.umd.js"></script>
+<script type="module" src="renderer/app.js"></script>
+</body>
+</html>
