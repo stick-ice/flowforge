@@ -23,11 +23,14 @@ function createWindow() {
     title: 'FlowForge - OpenFOAM GUI',
     backgroundColor: '#0f0f1a',
   });
-  mainWindow.loadFile(
-    app.isPackaged
-      ? path.join(__dirname, 'dist', 'renderer', 'index.html')
-      : path.join(__dirname, 'src', 'index.html')
-  );
+  if (app.isPackaged) {
+    mainWindow.loadFile(path.join(__dirname, 'dist', 'renderer', 'index.html'));
+  } else {
+    // Dev: load from the Vite dev server (started by scripts/dev.js).
+    // Vite handles bare-specifier resolution (three, chart.js, etc.)
+    // which native file:// ES modules cannot do without an importmap.
+    mainWindow.loadURL('http://localhost:5173');
+  }
   // mainWindow.webContents.openDevTools();
 }
 

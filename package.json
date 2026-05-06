@@ -4,8 +4,8 @@
   "description": "OpenFOAM CFD Analysis GUI - FlowForge",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "dev": "electron . --remote-debugging-port=9222",
+    "start": "node scripts/dev.js",
+    "dev": "node scripts/dev.js",
     "install-deps": "npm install",
     "build:win": "vite build && electron-builder --win --x64",
     "build:linux": "vite build && electron-builder --linux --x64"
