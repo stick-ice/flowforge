@@ -7,19 +7,19 @@
     "start": "electron .",
     "dev": "electron . --remote-debugging-port=9222",
     "install-deps": "npm install",
-    "build:win": "electron-builder --win --x64",
-    "build:linux": "electron-builder --linux --x64"
+    "build:win": "vite build && electron-builder --win --x64",
+    "build:linux": "vite build && electron-builder --linux --x64"
   },
   "build": {
     "appId": "com.flowforge.app",
     "productName": "FlowForge",
     "directories": {
-      "output": "dist"
+      "output": "release"
     },
     "files": [
       "main.js",
       "preload.js",
-      "src/**/*",
+      "dist/renderer/**/*",
       "package.json"
     ],
     "win": {
@@ -51,6 +51,7 @@
   },
   "devDependencies": {
     "electron": "^28.1.0",
-    "electron-builder": "^24.13.3"
+    "electron-builder": "^24.13.3",
+    "vite": "^8.0.10"
   }
 }

@@ -2,6 +2,9 @@
  * runner.js — OpenFOAM simulation execution, residual monitoring, ParaView launch
  */
 
+import { Chart, registerables } from 'chart.js';
+Chart.register(...registerables);
+
 import { setStatus, applySettingsToUI } from './app.js';
 import { filePicker } from './file-picker.js';
 import { regenBCFilesAfterSnappy, fixBlockMeshBoundary } from '../openfoam/generators.js';
@@ -56,7 +59,7 @@ export class Runner {
 
   _initChart() {
     const canvas = document.getElementById('residual-chart');
-    if (!canvas || !window.Chart) return;
+    if (!canvas) return;
 
     this.chart = new Chart(canvas, {
       type: 'line',

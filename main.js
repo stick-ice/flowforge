@@ -23,7 +23,11 @@ function createWindow() {
     title: 'FlowForge - OpenFOAM GUI',
     backgroundColor: '#0f0f1a',
   });
-  mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
+  mainWindow.loadFile(
+    app.isPackaged
+      ? path.join(__dirname, 'dist', 'renderer', 'index.html')
+      : path.join(__dirname, 'src', 'index.html')
+  );
   // mainWindow.webContents.openDevTools();
 }
 
