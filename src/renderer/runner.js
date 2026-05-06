@@ -26,6 +26,8 @@ export class Runner {
     this.runningId = null;
     this.startTime = null;
     this._running        = false;  // true while solver (or pre-cmds) are active
+    this._activeId       = null;   // ID of whichever process is running right now
+    this._aborted        = false;  // set by _stopSimulation to break the pre-cmd loop
     this._timeStepCount  = 0;
     this._currentSimTime = '—';
     this._rafTimer       = null;   // requestAnimationFrame handle for elapsed timer
@@ -214,6 +216,7 @@ export class Runner {
     if (!caseDir) { alert('ケースディレクトリを選択してください'); return; }
 
     this._setRunning(true);
+    this._aborted       = false;
     this.startTime      = Date.now();
     this._timeStepCount = 0;
     this._logBuffer     = '';
@@ -252,6 +255,7 @@ export class Runner {
       for (const { label, cmd, args } of preCmds) {
         this._appendConsole(`\n▶ ${label}...\n`, 'info');
         const r = await this._execCmd(cmd, args, caseDir, `pre-${cmd}`);
+        if (this._aborted) { this._setRunning(false); return; }
         if (!r.success) {
           this._appendConsole(`✗ ${label} が失敗しました\n`, 'err');
           this._setRunning(false);
@@ -280,6 +284,8 @@ export class Runner {
         }
       }
 
+      if (this._aborted) { this._setRunning(false); return; }
+
       this._appendConsole(`\n▶ ${solver} 開始 (${np > 1 ? `MPI x${np}` : 'シリアル'})\n`, 'info');
 
       const solverCmd = np > 1 ? `mpirun -np ${np} ${solver} -parallel` : solver;
@@ -306,10 +312,12 @@ export class Runner {
   _execCmd(cmd, args, cwd, id) {
     return new Promise((resolve) => {
       const procId = id || `${cmd}-${Date.now()}`;
+      this._activeId = procId;
       window.electron.spawnProcess({ id: procId, cmd, args, cwd });
       const onExit = (_event, data) => {
         if (data.id === procId) {
           window.electron.off('process:exit', onExit);
+          if (this._activeId === procId) this._activeId = null;
           resolve({ success: data.code === 0, code: data.code });
         }
       };
@@ -391,11 +399,14 @@ export class Runner {
   }
 
   async _stopSimulation() {
-    if (this.runningId) {
-      await window.electron.killProcess(this.runningId);
+    this._aborted = true;
+    const idToKill = this.runningId || this._activeId;
+    if (idToKill) {
+      await window.electron.killProcess(idToKill);
       await window.electron.stopWatcher('solver-log');
-      this.runningId = null;
     }
+    this.runningId = null;
+    this._activeId = null;
     this._setRunning(false);
     this._appendConsole('\n■ 停止\n', 'warn');
   }
@@ -427,9 +438,17 @@ export class Runner {
     if (!caseDir) { alert('ケースディレクトリを選択してください'); return; }
 
     this._appendConsole(`\n▶ ${cmd}...\n`, 'info');
-    const id = `post-${cmd}-${Date.now()}`;
-    await window.electron.spawnProcess({ id, cmd, args: [], cwd: caseDir });
     setStatus(`${cmd} を実行中...`);
+
+    const r = await this._execCmd(cmd, [], caseDir, `post-${cmd}-${Date.now()}`);
+
+    if (r.success) {
+      this._appendConsole(`✓ ${cmd} 完了\n`, 'info');
+      setStatus(`✓ ${cmd} 完了`);
+    } else {
+      this._appendConsole(`✗ ${cmd} が失敗しました (code=${r.code})\n`, 'err');
+      setStatus(`✗ ${cmd} 失敗`);
+    }
   }
 
   async _createFoamFile() {

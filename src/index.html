@@ -33,9 +33,10 @@
     </nav>
     <div class="header-actions">
       <span id="case-dir-label" class="case-label">ケースなし</span>
-      <button id="btn-new-case"      class="btn btn-primary">新規ケース</button>
-      <button id="btn-open-case"     class="btn btn-secondary">開く</button>
-      <button id="btn-generate-case" class="btn btn-success">ケース生成</button>
+      <button id="btn-new-case"          class="btn btn-primary">新規ケース</button>
+      <button id="btn-open-case"         class="btn btn-secondary">開く</button>
+      <button id="btn-load-case-settings" class="btn btn-secondary">設定を読み込む</button>
+      <button id="btn-generate-case"     class="btn btn-success">ケース生成</button>
     </div>
   </header>
 
@@ -334,24 +335,20 @@
         <div class="card hidden" id="card-snappy">
           <h3>snappyHexMesh 設定</h3>
 
-          <div class="form-group">
-            <label>表面精細化レベル (min / max)</label>
-            <div class="input-row3">
-              <input type="number" id="snappy-surf-min" value="2" min="0" max="10" class="form-input" placeholder="min">
-              <input type="number" id="snappy-surf-max" value="3" min="0" max="10" class="form-input" placeholder="max">
-            </div>
+          <!-- ── グローバルスイッチ ── -->
+          <div class="form-group" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;">
+            <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text1);">
+              <input type="checkbox" id="snappy-do-castellated" checked> castellatedMesh
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text1);">
+              <input type="checkbox" id="snappy-do-snap" checked> snap
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text1);">
+              <input type="checkbox" id="snappy-do-layers"> addLayers
+            </label>
           </div>
 
-          <div class="form-group">
-            <label>境界層数 (0 = 生成なし)</label>
-            <input type="number" id="snappy-layers" value="3" min="0" class="form-input">
-          </div>
-
-          <div class="form-group">
-            <label>展開比 (expansionRatio)</label>
-            <input type="number" id="snappy-expansion" value="1.0" min="1" step="0.05" class="form-input">
-          </div>
-
+          <!-- ── locationInMesh (常時表示) ── -->
           <div class="form-group">
             <label>locationInMesh — メッシュ内部点 (STL外側の座標)</label>
             <div class="input-row3">
@@ -368,10 +365,240 @@
             <div id="snappy-loc-info" class="mono-small text-muted mt4"></div>
           </div>
 
-          <div class="form-group">
-            <label>mergeTolerance</label>
-            <input type="number" id="snappy-merge-tolerance" value="1e-6" step="any" class="form-input">
-          </div>
+          <!-- ── Castellated Mesh Controls ── -->
+          <details class="snappy-section" open>
+            <summary>Castellated Mesh Controls</summary>
+            <div class="snappy-section-body">
+              <div class="form-group">
+                <label>表面精細化レベル (min / max)</label>
+                <div class="input-row">
+                  <input type="number" id="snappy-surf-min" value="2" min="0" max="10" class="form-input" placeholder="min">
+                  <input type="number" id="snappy-surf-max" value="3" min="0" max="10" class="form-input" placeholder="max">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>maxLocalCells</label>
+                <input type="number" id="snappy-max-local-cells" value="1000000" min="1" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>maxGlobalCells</label>
+                <input type="number" id="snappy-max-global-cells" value="2000000" min="1" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minRefinementCells</label>
+                <input type="number" id="snappy-min-refine-cells" value="10" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>maxLoadUnbalance</label>
+                <input type="number" id="snappy-max-load-unbalance" value="0.10" min="0" max="1" step="0.01" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nCellsBetweenLevels</label>
+                <input type="number" id="snappy-n-cells-between-levels" value="3" min="1" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>resolveFeatureAngle (deg)</label>
+                <input type="number" id="snappy-resolve-angle" value="30" min="0" max="180" class="form-input">
+              </div>
+              <div class="form-group" style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="snappy-allow-free-standing" checked>
+                <label style="margin:0;font-size:11px;color:var(--text1);">allowFreeStandingZoneFaces</label>
+              </div>
+            </div>
+          </details>
+
+          <!-- ── Snap Controls ── -->
+          <details class="snappy-section">
+            <summary>Snap Controls</summary>
+            <div class="snappy-section-body">
+              <div class="form-group">
+                <label>nSmoothPatch</label>
+                <input type="number" id="snappy-n-smooth-patch" value="3" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>tolerance (スナップ許容距離)</label>
+                <input type="number" id="snappy-snap-tol" value="2.0" min="0" step="0.1" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nSolveIter</label>
+                <input type="number" id="snappy-n-solve-iter" value="30" min="1" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nRelaxIter (snap)</label>
+                <input type="number" id="snappy-n-relax-iter" value="5" min="1" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nFeatureSnapIter</label>
+                <input type="number" id="snappy-n-feature-snap-iter" value="10" min="0" class="form-input">
+              </div>
+              <div class="form-group" style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="snappy-implicit-feature-snap">
+                <label style="margin:0;font-size:11px;color:var(--text1);">implicitFeatureSnap</label>
+              </div>
+              <div class="form-group" style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="snappy-explicit-feature-snap" checked>
+                <label style="margin:0;font-size:11px;color:var(--text1);">explicitFeatureSnap</label>
+              </div>
+              <div class="form-group" style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="snappy-multi-region-feature-snap">
+                <label style="margin:0;font-size:11px;color:var(--text1);">multiRegionFeatureSnap</label>
+              </div>
+            </div>
+          </details>
+
+          <!-- ── Add Layers Controls ── -->
+          <details class="snappy-section">
+            <summary>Add Layers Controls</summary>
+            <div class="snappy-section-body">
+              <div class="form-group">
+                <label>境界層数 (0 = 生成なし)</label>
+                <input type="number" id="snappy-layers" value="3" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>expansionRatio</label>
+                <input type="number" id="snappy-expansion" value="1.2" min="1" step="0.05" class="form-input">
+              </div>
+              <div class="form-group" style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="snappy-relative-sizes" checked>
+                <label style="margin:0;font-size:11px;color:var(--text1);">relativeSizes</label>
+              </div>
+              <div class="form-group">
+                <label>finalLayerThickness</label>
+                <input type="number" id="snappy-final-layer-thickness" value="0.3" min="0" step="0.05" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minThickness</label>
+                <input type="number" id="snappy-min-thickness" value="0.1" min="0" step="0.01" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nGrow</label>
+                <input type="number" id="snappy-n-grow" value="0" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>featureAngle (deg)</label>
+                <input type="number" id="snappy-layer-feature-angle" value="60" min="0" max="180" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nRelaxIter (layers)</label>
+                <input type="number" id="snappy-n-relax-iter-layers" value="5" min="1" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nSmoothSurfaceNormals</label>
+                <input type="number" id="snappy-n-smooth-surf-normals" value="1" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nSmoothNormals</label>
+                <input type="number" id="snappy-n-smooth-normals" value="3" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nSmoothThickness</label>
+                <input type="number" id="snappy-n-smooth-thickness" value="10" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>maxFaceThicknessRatio</label>
+                <input type="number" id="snappy-max-face-thickness-ratio" value="0.5" min="0" step="0.05" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>maxThicknessToMedialRatio</label>
+                <input type="number" id="snappy-max-thickness-medial-ratio" value="0.3" min="0" step="0.05" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minMedianAxisAngle (deg)</label>
+                <input type="number" id="snappy-min-median-axis-angle" value="90" min="0" max="180" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nBufferCellsNoExtrude</label>
+                <input type="number" id="snappy-n-buffer-cells" value="0" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nLayerIter</label>
+                <input type="number" id="snappy-n-layer-iter" value="50" min="1" class="form-input">
+              </div>
+            </div>
+          </details>
+
+          <!-- ── Mesh Quality Controls ── -->
+          <details class="snappy-section">
+            <summary>Mesh Quality Controls</summary>
+            <div class="snappy-section-body">
+              <div class="form-group">
+                <label>maxNonOrtho (deg)</label>
+                <input type="number" id="snappy-max-non-ortho" value="65" min="0" max="180" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>maxBoundarySkewness</label>
+                <input type="number" id="snappy-max-boundary-skewness" value="20" min="0" step="0.5" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>maxInternalSkewness</label>
+                <input type="number" id="snappy-max-internal-skewness" value="4" min="0" step="0.5" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>maxConcave (deg)</label>
+                <input type="number" id="snappy-max-concave" value="80" min="0" max="180" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minFlatness</label>
+                <input type="number" id="snappy-min-flatness" value="0.5" min="0" max="1" step="0.05" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minVol</label>
+                <input type="number" id="snappy-min-vol" value="1e-13" step="any" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minTetQuality</label>
+                <input type="number" id="snappy-min-tet-quality" value="1e-30" step="any" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minArea (-1 = 無効)</label>
+                <input type="number" id="snappy-min-area" value="-1" step="any" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minTwist</label>
+                <input type="number" id="snappy-min-twist" value="0.05" step="0.01" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minDeterminant</label>
+                <input type="number" id="snappy-min-determinant" value="0.001" step="0.001" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minFaceWeight</label>
+                <input type="number" id="snappy-min-face-weight" value="0.05" step="0.01" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>minVolRatio</label>
+                <input type="number" id="snappy-min-vol-ratio" value="0.01" step="0.01" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>nSmoothScale</label>
+                <input type="number" id="snappy-n-smooth-scale" value="4" min="0" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>errorReduction</label>
+                <input type="number" id="snappy-error-reduction" value="0.75" min="0" max="1" step="0.05" class="form-input">
+              </div>
+            </div>
+          </details>
+
+          <!-- ── その他 ── -->
+          <details class="snappy-section">
+            <summary>その他</summary>
+            <div class="snappy-section-body">
+              <div class="form-group">
+                <label>mergeTolerance</label>
+                <input type="number" id="snappy-merge-tolerance" value="1e-6" step="any" class="form-input">
+              </div>
+              <div class="form-group">
+                <label>debug (0=なし, 1=castellated, 2=snap, 3=layers)</label>
+                <select id="snappy-debug" class="form-input">
+                  <option value="0">0 — なし</option>
+                  <option value="1">1 — castellated後に停止</option>
+                  <option value="2">2 — snap後に停止</option>
+                  <option value="3">3 — layers後に停止</option>
+                </select>
+              </div>
+            </div>
+          </details>
         </div>
         <div class="card">
           <h3>並列分割 (decomposeParDict)</h3>
@@ -679,12 +906,7 @@
             </div>
             <div class="form-group"><label>ソルバー</label>
               <input type="text" id="run-solver-name" value="simpleFoam" class="form-input"></div>
-            <div class="form-group">
-              <button id="btn-load-case-settings" class="btn btn-secondary w100">
-                設定を読み込む
-              </button>
-            </div>
-            <div class="form-group"><label>並列数 (MPI)</label>
+<div class="form-group"><label>並列数 (MPI)</label>
               <input type="number" id="run-np" value="1" min="1" class="form-input"></div>
             <div class="form-group"><label>前処理</label>
               <div class="checkbox-list">

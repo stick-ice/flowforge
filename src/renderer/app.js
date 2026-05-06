@@ -28,7 +28,30 @@ export const state = {
     bmNx: 20, bmNy: 20, bmNz: 20,
     bmGx: 1, bmGy: 1, bmGz: 1,
     snappySurfMin: 2, snappySurfMax: 3,
+    snappyDoCastellated: true, snappyDoSnap: true, snappyDoLayers: false,
+    snappyMaxLocalCells: 1000000, snappyMaxGlobalCells: 2000000,
+    snappyMinRefineCells: 10, snappyMaxLoadUnbalance: 0.10,
+    snappyNCellsBetweenLevels: 3, snappyResolveAngle: 30,
+    snappyAllowFreeStanding: true,
+    snappyNSmoothPatch: 3, snappySnapTol: 2.0,
+    snappyNSolveIter: 30, snappyNRelaxIter: 5, snappyNFeatureSnapIter: 10,
+    snappyImplicitFeatureSnap: false, snappyExplicitFeatureSnap: true,
+    snappyMultiRegionFeatureSnap: false,
     snappyLayers: 3, snappyFirstLayer: 0.001, snappyExpansion: 1.2,
+    snappyRelativeSizes: true, snappyFinalLayerThickness: 0.3,
+    snappyMinThickness: 0.1, snappyNGrow: 0, snappyLayerFeatureAngle: 60,
+    snappyNRelaxIterLayers: 5, snappyNSmoothSurfNormals: 1,
+    snappyNSmoothNormals: 3, snappyNSmoothThickness: 10,
+    snappyMaxFaceThicknessRatio: 0.5, snappyMaxThicknessToMedialRatio: 0.3,
+    snappyMinMedianAxisAngle: 90, snappyNBufferCellsNoExtrude: 0,
+    snappyNLayerIter: 50,
+    snappyMaxNonOrtho: 65, snappyMaxBoundarySkewness: 20,
+    snappyMaxInternalSkewness: 4, snappyMaxConcave: 80,
+    snappyMinFlatness: 0.5, snappyMinVol: 1e-13, snappyMinTetQuality: 1e-30,
+    snappyMinArea: -1, snappyMinTwist: 0.05, snappyMinDeterminant: 0.001,
+    snappyMinFaceWeight: 0.05, snappyMinVolRatio: 0.01,
+    snappyNSmoothScale: 4, snappyErrorReduction: 0.75,
+    snappyDebug: 0,
     decompN: 4, decompMethod: 'scotch',
     ctrlStart: 0, ctrlEnd: 1000, ctrlDt: 1,
     ctrlWriteInterval: 100, ctrlMaxCo: 0.5,
@@ -130,12 +153,67 @@ export function collectSettingsFromUI() {
   s.bmXmax = n('bm-xmax'); s.bmYmax = n('bm-ymax'); s.bmZmax = n('bm-zmax');
   s.bmNx = n('bm-nx'); s.bmNy = n('bm-ny'); s.bmNz = n('bm-nz');
   s.bmGx = n('bm-gx'); s.bmGy = n('bm-gy'); s.bmGz = n('bm-gz');
+  // snappyHexMesh — global switches
+  s.snappyDoCastellated = g('snappy-do-castellated')?.checked ?? true;
+  s.snappyDoSnap        = g('snappy-do-snap')?.checked ?? true;
+  s.snappyDoLayers      = g('snappy-do-layers')?.checked ?? false;
+  // surface refinement
   s.snappySurfMin    = n('snappy-surf-min');
   s.snappySurfMax    = n('snappy-surf-max');
-  s.snappyLayers     = n('snappy-layers');
-  s.snappyFirstLayer = n('snappy-first-layer');
-  s.snappyExpansion  = n('snappy-expansion');
-  s.snappyMergeTol   = parseFloat(v('snappy-merge-tolerance')) || 1e-6;
+  // castellated mesh controls
+  s.snappyMaxLocalCells        = parseInt(v('snappy-max-local-cells'))        || 1000000;
+  s.snappyMaxGlobalCells       = parseInt(v('snappy-max-global-cells'))       || 2000000;
+  s.snappyMinRefineCells       = parseInt(v('snappy-min-refine-cells'))       || 10;
+  s.snappyMaxLoadUnbalance     = parseFloat(v('snappy-max-load-unbalance'))   || 0.10;
+  s.snappyNCellsBetweenLevels  = parseInt(v('snappy-n-cells-between-levels')) || 3;
+  s.snappyResolveAngle         = parseFloat(v('snappy-resolve-angle'))        || 30;
+  s.snappyAllowFreeStanding    = g('snappy-allow-free-standing')?.checked ?? true;
+  // snap controls
+  s.snappyNSmoothPatch          = parseInt(v('snappy-n-smooth-patch'))         || 3;
+  s.snappySnapTol               = parseFloat(v('snappy-snap-tol'))             || 2.0;
+  s.snappyNSolveIter            = parseInt(v('snappy-n-solve-iter'))           || 30;
+  s.snappyNRelaxIter            = parseInt(v('snappy-n-relax-iter'))           || 5;
+  s.snappyNFeatureSnapIter      = parseInt(v('snappy-n-feature-snap-iter'))    || 10;
+  s.snappyImplicitFeatureSnap   = g('snappy-implicit-feature-snap')?.checked  ?? false;
+  s.snappyExplicitFeatureSnap   = g('snappy-explicit-feature-snap')?.checked  ?? true;
+  s.snappyMultiRegionFeatureSnap= g('snappy-multi-region-feature-snap')?.checked ?? false;
+  // add layers controls
+  s.snappyLayers                    = n('snappy-layers');
+  s.snappyFirstLayer                = n('snappy-first-layer');
+  s.snappyExpansion                 = n('snappy-expansion');
+  s.snappyRelativeSizes             = g('snappy-relative-sizes')?.checked ?? true;
+  s.snappyFinalLayerThickness       = parseFloat(v('snappy-final-layer-thickness'))    || 0.3;
+  s.snappyMinThickness              = parseFloat(v('snappy-min-thickness'))            || 0.1;
+  s.snappyNGrow                     = parseInt(v('snappy-n-grow'))                     || 0;
+  s.snappyLayerFeatureAngle         = parseFloat(v('snappy-layer-feature-angle'))      || 60;
+  s.snappyNRelaxIterLayers          = parseInt(v('snappy-n-relax-iter-layers'))        || 5;
+  s.snappyNSmoothSurfNormals        = parseInt(v('snappy-n-smooth-surf-normals'))      || 1;
+  s.snappyNSmoothNormals            = parseInt(v('snappy-n-smooth-normals'))           || 3;
+  s.snappyNSmoothThickness          = parseInt(v('snappy-n-smooth-thickness'))         || 10;
+  s.snappyMaxFaceThicknessRatio     = parseFloat(v('snappy-max-face-thickness-ratio')) || 0.5;
+  s.snappyMaxThicknessToMedialRatio = parseFloat(v('snappy-max-thickness-medial-ratio')) || 0.3;
+  s.snappyMinMedianAxisAngle        = parseFloat(v('snappy-min-median-axis-angle'))    || 90;
+  s.snappyNBufferCellsNoExtrude     = parseInt(v('snappy-n-buffer-cells'))             || 0;
+  s.snappyNLayerIter                = parseInt(v('snappy-n-layer-iter'))               || 50;
+  // mesh quality controls
+  s.snappyMaxNonOrtho          = parseFloat(v('snappy-max-non-ortho'))           || 65;
+  s.snappyMaxBoundarySkewness  = parseFloat(v('snappy-max-boundary-skewness'))   || 20;
+  s.snappyMaxInternalSkewness  = parseFloat(v('snappy-max-internal-skewness'))   || 4;
+  s.snappyMaxConcave           = parseFloat(v('snappy-max-concave'))             || 80;
+  s.snappyMinFlatness          = parseFloat(v('snappy-min-flatness'))            || 0.5;
+  s.snappyMinVol               = parseFloat(v('snappy-min-vol'))                 || 1e-13;
+  s.snappyMinTetQuality        = parseFloat(v('snappy-min-tet-quality'))         || 1e-30;
+  s.snappyMinArea              = parseFloat(v('snappy-min-area'));
+  if (isNaN(s.snappyMinArea)) s.snappyMinArea = -1;
+  s.snappyMinTwist             = parseFloat(v('snappy-min-twist'))               || 0.05;
+  s.snappyMinDeterminant       = parseFloat(v('snappy-min-determinant'))         || 0.001;
+  s.snappyMinFaceWeight        = parseFloat(v('snappy-min-face-weight'))         || 0.05;
+  s.snappyMinVolRatio          = parseFloat(v('snappy-min-vol-ratio'))           || 0.01;
+  s.snappyNSmoothScale         = parseInt(v('snappy-n-smooth-scale'))            || 4;
+  s.snappyErrorReduction       = parseFloat(v('snappy-error-reduction'))         || 0.75;
+  // other
+  s.snappyMergeTol             = parseFloat(v('snappy-merge-tolerance'))         || 1e-6;
+  s.snappyDebug                = parseInt(v('snappy-debug'))                     || 0;
   // locationInMesh — null means auto-compute from blockMesh bbox
   const locX = v('snappy-loc-x'); s.snappyLocX = locX !== '' ? parseFloat(locX) : null;
   const locY = v('snappy-loc-y'); s.snappyLocY = locY !== '' ? parseFloat(locY) : null;
@@ -221,14 +299,63 @@ export function applySettingsToUI(newSettings, newBc, meshPatches = []) {
   if (s.bmGx != null) set('bm-gx', s.bmGx);
   if (s.bmGy != null) set('bm-gy', s.bmGy);
   if (s.bmGz != null) set('bm-gz', s.bmGz);
+  // snappyHexMesh settings
+  const chk = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.checked = !!val; };
+  chk('snappy-do-castellated',       s.snappyDoCastellated);
+  chk('snappy-do-snap',              s.snappyDoSnap);
+  chk('snappy-do-layers',            s.snappyDoLayers);
   if (s.snappySurfMin  != null) set('snappy-surf-min', s.snappySurfMin);
   if (s.snappySurfMax  != null) set('snappy-surf-max', s.snappySurfMax);
-  if (s.snappyLayers   != null) set('snappy-layers',   s.snappyLayers);
-  if (s.snappyExpansion!= null) set('snappy-expansion',s.snappyExpansion);
+  if (s.snappyMaxLocalCells       != null) set('snappy-max-local-cells',        s.snappyMaxLocalCells);
+  if (s.snappyMaxGlobalCells      != null) set('snappy-max-global-cells',       s.snappyMaxGlobalCells);
+  if (s.snappyMinRefineCells      != null) set('snappy-min-refine-cells',       s.snappyMinRefineCells);
+  if (s.snappyMaxLoadUnbalance    != null) set('snappy-max-load-unbalance',     s.snappyMaxLoadUnbalance);
+  if (s.snappyNCellsBetweenLevels != null) set('snappy-n-cells-between-levels', s.snappyNCellsBetweenLevels);
+  if (s.snappyResolveAngle        != null) set('snappy-resolve-angle',          s.snappyResolveAngle);
+  chk('snappy-allow-free-standing',  s.snappyAllowFreeStanding);
+  if (s.snappyNSmoothPatch       != null) set('snappy-n-smooth-patch',       s.snappyNSmoothPatch);
+  if (s.snappySnapTol            != null) set('snappy-snap-tol',             s.snappySnapTol);
+  if (s.snappyNSolveIter         != null) set('snappy-n-solve-iter',         s.snappyNSolveIter);
+  if (s.snappyNRelaxIter         != null) set('snappy-n-relax-iter',         s.snappyNRelaxIter);
+  if (s.snappyNFeatureSnapIter   != null) set('snappy-n-feature-snap-iter',  s.snappyNFeatureSnapIter);
+  chk('snappy-implicit-feature-snap',    s.snappyImplicitFeatureSnap);
+  chk('snappy-explicit-feature-snap',    s.snappyExplicitFeatureSnap);
+  chk('snappy-multi-region-feature-snap',s.snappyMultiRegionFeatureSnap);
+  if (s.snappyLayers                    != null) set('snappy-layers',                    s.snappyLayers);
+  if (s.snappyExpansion                 != null) set('snappy-expansion',                 s.snappyExpansion);
+  chk('snappy-relative-sizes',           s.snappyRelativeSizes);
+  if (s.snappyFinalLayerThickness       != null) set('snappy-final-layer-thickness',      s.snappyFinalLayerThickness);
+  if (s.snappyMinThickness              != null) set('snappy-min-thickness',               s.snappyMinThickness);
+  if (s.snappyNGrow                     != null) set('snappy-n-grow',                      s.snappyNGrow);
+  if (s.snappyLayerFeatureAngle         != null) set('snappy-layer-feature-angle',         s.snappyLayerFeatureAngle);
+  if (s.snappyNRelaxIterLayers          != null) set('snappy-n-relax-iter-layers',          s.snappyNRelaxIterLayers);
+  if (s.snappyNSmoothSurfNormals        != null) set('snappy-n-smooth-surf-normals',        s.snappyNSmoothSurfNormals);
+  if (s.snappyNSmoothNormals            != null) set('snappy-n-smooth-normals',             s.snappyNSmoothNormals);
+  if (s.snappyNSmoothThickness          != null) set('snappy-n-smooth-thickness',           s.snappyNSmoothThickness);
+  if (s.snappyMaxFaceThicknessRatio     != null) set('snappy-max-face-thickness-ratio',     s.snappyMaxFaceThicknessRatio);
+  if (s.snappyMaxThicknessToMedialRatio != null) set('snappy-max-thickness-medial-ratio',   s.snappyMaxThicknessToMedialRatio);
+  if (s.snappyMinMedianAxisAngle        != null) set('snappy-min-median-axis-angle',        s.snappyMinMedianAxisAngle);
+  if (s.snappyNBufferCellsNoExtrude     != null) set('snappy-n-buffer-cells',               s.snappyNBufferCellsNoExtrude);
+  if (s.snappyNLayerIter                != null) set('snappy-n-layer-iter',                 s.snappyNLayerIter);
+  if (s.snappyMaxNonOrtho         != null) set('snappy-max-non-ortho',          s.snappyMaxNonOrtho);
+  if (s.snappyMaxBoundarySkewness != null) set('snappy-max-boundary-skewness',  s.snappyMaxBoundarySkewness);
+  if (s.snappyMaxInternalSkewness != null) set('snappy-max-internal-skewness',  s.snappyMaxInternalSkewness);
+  if (s.snappyMaxConcave          != null) set('snappy-max-concave',             s.snappyMaxConcave);
+  if (s.snappyMinFlatness         != null) set('snappy-min-flatness',            s.snappyMinFlatness);
+  if (s.snappyMinVol              != null) set('snappy-min-vol',                 s.snappyMinVol);
+  if (s.snappyMinTetQuality       != null) set('snappy-min-tet-quality',         s.snappyMinTetQuality);
+  if (s.snappyMinArea             != null) set('snappy-min-area',                s.snappyMinArea);
+  if (s.snappyMinTwist            != null) set('snappy-min-twist',               s.snappyMinTwist);
+  if (s.snappyMinDeterminant      != null) set('snappy-min-determinant',         s.snappyMinDeterminant);
+  if (s.snappyMinFaceWeight       != null) set('snappy-min-face-weight',         s.snappyMinFaceWeight);
+  if (s.snappyMinVolRatio         != null) set('snappy-min-vol-ratio',           s.snappyMinVolRatio);
+  if (s.snappyNSmoothScale        != null) set('snappy-n-smooth-scale',          s.snappyNSmoothScale);
+  if (s.snappyErrorReduction      != null) set('snappy-error-reduction',         s.snappyErrorReduction);
   if (s.snappyLocX     != null) set('snappy-loc-x',    s.snappyLocX);
   if (s.snappyLocY     != null) set('snappy-loc-y',    s.snappyLocY);
   if (s.snappyLocZ     != null) set('snappy-loc-z',    s.snappyLocZ);
   if (s.snappyMergeTol != null) set('snappy-merge-tolerance', s.snappyMergeTol);
+  if (s.snappyDebug    != null) setSelect('snappy-debug', String(s.snappyDebug));
 
   // Control
   if (s.ctrlStart         != null) set('ctrl-start',         s.ctrlStart);

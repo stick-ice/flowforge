@@ -444,9 +444,11 @@ export function genSnappyHexMeshDict(s, stlName, patches) {
       `        ${surfKey}\n        {\n            level (${s.snappySurfMin} ${s.snappySurfMax});\n        }`;
   }
 
-  return FOAM_HEADER('dictionary', 'system', 'snappyHexMeshDict') + `castellatedMesh true;
-snap            true;
-addLayers       ${s.snappyLayers > 0 ? 'true' : 'false'};
+  const bool = v => v ? 'true' : 'false';
+
+  return FOAM_HEADER('dictionary', 'system', 'snappyHexMeshDict') + `castellatedMesh ${bool(s.snappyDoCastellated ?? true)};
+snap            ${bool(s.snappyDoSnap ?? true)};
+addLayers       ${bool((s.snappyDoLayers ?? false) || s.snappyLayers > 0)};
 
 // ── Geometry ──────────────────────────────────────────────────────────────────
 geometry
@@ -457,13 +459,13 @@ ${geometryBlock}
 // ── Castellated mesh controls ─────────────────────────────────────────────────
 castellatedMeshControls
 {
-    maxLocalCells           1000000;
-    maxGlobalCells          2000000;
-    minRefinementCells      10;
-    maxLoadUnbalance        0.10;
-    nCellsBetweenLevels     3;
-    resolveFeatureAngle     30;
-    allowFreeStandingZoneFaces true;
+    maxLocalCells           ${s.snappyMaxLocalCells        ?? 1000000};
+    maxGlobalCells          ${s.snappyMaxGlobalCells       ?? 2000000};
+    minRefinementCells      ${s.snappyMinRefineCells       ?? 10};
+    maxLoadUnbalance        ${s.snappyMaxLoadUnbalance     ?? 0.10};
+    nCellsBetweenLevels     ${s.snappyNCellsBetweenLevels  ?? 3};
+    resolveFeatureAngle     ${s.snappyResolveAngle         ?? 30};
+    allowFreeStandingZoneFaces ${bool(s.snappyAllowFreeStanding ?? true)};
 
     refinementSurfaces
     {
@@ -479,63 +481,63 @@ ${refinementSurfacesBlock}
 // ── Snap controls ─────────────────────────────────────────────────────────────
 snapControls
 {
-    nSmoothPatch            3;
-    tolerance               2.0;
-    nSolveIter              30;
-    nRelaxIter              5;
-    nFeatureSnapIter        10;
-    implicitFeatureSnap     false;
-    explicitFeatureSnap     true;
-    multiRegionFeatureSnap  false;
+    nSmoothPatch            ${s.snappyNSmoothPatch          ?? 3};
+    tolerance               ${s.snappySnapTol               ?? 2.0};
+    nSolveIter              ${s.snappyNSolveIter            ?? 30};
+    nRelaxIter              ${s.snappyNRelaxIter            ?? 5};
+    nFeatureSnapIter        ${s.snappyNFeatureSnapIter      ?? 10};
+    implicitFeatureSnap     ${bool(s.snappyImplicitFeatureSnap    ?? false)};
+    explicitFeatureSnap     ${bool(s.snappyExplicitFeatureSnap    ?? true)};
+    multiRegionFeatureSnap  ${bool(s.snappyMultiRegionFeatureSnap ?? false)};
 }
 
 // ── Add layers controls ───────────────────────────────────────────────────────
 addLayersControls
 {
-    relativeSizes           true;
+    relativeSizes           ${bool(s.snappyRelativeSizes ?? true)};
 
     layers
     {
 ${layersBlock}
     }
 
-    expansionRatio          ${s.snappyExpansion};
-    finalLayerThickness     0.3;
-    minThickness            0.1;
-    nGrow                   0;
-    featureAngle            60;
-    nRelaxIter              5;
-    nSmoothSurfaceNormals   1;
-    nSmoothNormals          3;
-    nSmoothThickness        10;
-    maxFaceThicknessRatio   0.5;
-    maxThicknessToMedialRatio 0.3;
-    minMedianAxisAngle      90;
-    nBufferCellsNoExtrude   0;
-    nLayerIter              50;
+    expansionRatio          ${s.snappyExpansion                 ?? 1.2};
+    finalLayerThickness     ${s.snappyFinalLayerThickness       ?? 0.3};
+    minThickness            ${s.snappyMinThickness              ?? 0.1};
+    nGrow                   ${s.snappyNGrow                     ?? 0};
+    featureAngle            ${s.snappyLayerFeatureAngle         ?? 60};
+    nRelaxIter              ${s.snappyNRelaxIterLayers          ?? 5};
+    nSmoothSurfaceNormals   ${s.snappyNSmoothSurfNormals        ?? 1};
+    nSmoothNormals          ${s.snappyNSmoothNormals            ?? 3};
+    nSmoothThickness        ${s.snappyNSmoothThickness          ?? 10};
+    maxFaceThicknessRatio   ${s.snappyMaxFaceThicknessRatio     ?? 0.5};
+    maxThicknessToMedialRatio ${s.snappyMaxThicknessToMedialRatio ?? 0.3};
+    minMedianAxisAngle      ${s.snappyMinMedianAxisAngle        ?? 90};
+    nBufferCellsNoExtrude   ${s.snappyNBufferCellsNoExtrude     ?? 0};
+    nLayerIter              ${s.snappyNLayerIter                ?? 50};
 }
 
 // ── Mesh quality controls ─────────────────────────────────────────────────────
 meshQualityControls
 {
-    maxNonOrtho             65;
-    maxBoundarySkewness     20;
-    maxInternalSkewness     4;
-    maxConcave              80;
-    minFlatness             0.5;
-    minVol                  1e-13;
-    minTetQuality           1e-30;
-    minArea                 -1;
-    minTwist                0.05;
-    minDeterminant          0.001;
-    minFaceWeight           0.05;
-    minVolRatio             0.01;
+    maxNonOrtho             ${s.snappyMaxNonOrtho         ?? 65};
+    maxBoundarySkewness     ${s.snappyMaxBoundarySkewness ?? 20};
+    maxInternalSkewness     ${s.snappyMaxInternalSkewness ?? 4};
+    maxConcave              ${s.snappyMaxConcave          ?? 80};
+    minFlatness             ${s.snappyMinFlatness         ?? 0.5};
+    minVol                  ${s.snappyMinVol              ?? 1e-13};
+    minTetQuality           ${s.snappyMinTetQuality       ?? 1e-30};
+    minArea                 ${s.snappyMinArea             ?? -1};
+    minTwist                ${s.snappyMinTwist            ?? 0.05};
+    minDeterminant          ${s.snappyMinDeterminant      ?? 0.001};
+    minFaceWeight           ${s.snappyMinFaceWeight       ?? 0.05};
+    minVolRatio             ${s.snappyMinVolRatio         ?? 0.01};
     minTriangleTwist        -1;
-    nSmoothScale            4;
-    errorReduction          0.75;
+    nSmoothScale            ${s.snappyNSmoothScale        ?? 4};
+    errorReduction          ${s.snappyErrorReduction      ?? 0.75};
 }
 
-debug           0;
+debug           ${s.snappyDebug ?? 0};
 mergeTolerance  ${mergeTol};
 `;
 }
