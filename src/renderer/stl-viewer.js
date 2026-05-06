@@ -482,6 +482,44 @@ export class STLViewer {
       }
     });
 
+    // ── Drag & Drop ────────────────────────────────────────────────────────
+    const viewport = document.getElementById('viewport');
+    if (viewport) {
+      viewport.addEventListener('dragover', (e) => {
+        const hasStl = [...(e.dataTransfer.items || [])].some(
+          item => item.kind === 'file' && (item.type === '' || item.type.includes('stl') || item.getAsFile()?.name?.toLowerCase().endsWith('.stl'))
+        );
+        if (!hasStl && e.dataTransfer.items.length === 0) return; // allow unknown types
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        viewport.classList.add('drag-over');
+      });
+
+      viewport.addEventListener('dragleave', (e) => {
+        if (!viewport.contains(e.relatedTarget)) {
+          viewport.classList.remove('drag-over');
+        }
+      });
+
+      viewport.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        viewport.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        // Electron exposes the real filesystem path via file.path
+        const filePath = file.path;
+        if (!filePath || !filePath.toLowerCase().endsWith('.stl')) {
+          setStatus('STLファイル (.stl) をドロップしてください');
+          return;
+        }
+        this.state.stlPath = filePath;
+        const groups = await this.loadSTL(filePath);
+        if (groups) {
+          document.dispatchEvent(new CustomEvent('stl-loaded', { detail: { groups } }));
+        }
+      });
+    }
+
     document.querySelectorAll('.view-btn').forEach(btn => {
       btn.addEventListener('click', () => this.setView(btn.dataset.view));
     });
